@@ -67,6 +67,10 @@ tr:hover .x,.x:focus{opacity:1}
         <colgroup><col class="c-name"><col class="c-date"><col class="c-amt"></colgroup>
         <tbody id="lBody"></tbody>
       </table>
+      <table class="t" id="wantsT" style="margin-top:40px">
+        <colgroup><col class="c-name"><col class="c-date"><col class="c-amt"></colgroup>
+        <tbody id="wBody"></tbody>
+      </table>
     </div>
     <div>
       <table class="t" id="right">
@@ -91,7 +95,7 @@ tr:hover .x,.x:focus{opacity:1}
 </main>
 
 <style>
-.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--tab);border-top:1px solid var(--thin);display:flex;align-items:center;gap:4px;padding:6px 8px;overflow-x:auto;z-index:3}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--tab);border-top:1px solid var(--thin);display:flex;align-items:center;gap:4px;padding:6px 120px 6px 8px;overflow-x:auto;z-index:3}
 .tabs button{flex:none;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);padding:0 14px;height:40px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .tabs button.on{background:var(--cell);color:var(--acc);font-weight:700;box-shadow:0 1px 3px #0003}
 .tabs .plus{font-size:22px;width:44px;padding:0}
@@ -101,7 +105,7 @@ tr:hover .x,.x:focus{opacity:1}
 <nav class="tabs" id="tabs" aria-label="Months"></nav>
 
 <style>
-.gear{position:fixed;bottom:6px;right:10px;z-index:4;border:1px solid var(--thin);background:var(--cell);color:var(--ink);border-radius:8px;height:40px;padding:0 14px;font:inherit;cursor:pointer}
+.gear{position:fixed;bottom:6px;right:10px;box-shadow:-12px 0 12px var(--tab);z-index:4;border:1px solid var(--thin);background:var(--cell);color:var(--ink);border-radius:8px;height:40px;padding:0 14px;font:inherit;cursor:pointer}
 .dlg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-start;justify-content:center;z-index:6;padding:40px 12px;overflow:auto}
 .dlg.on{display:flex}
 .dlg .box{background:var(--cell);color:var(--ink);border-radius:12px;max-width:560px;width:100%;padding:20px;box-shadow:0 20px 50px #0008}
@@ -170,7 +174,7 @@ const entryRows=(list,key,flip)=>list.map((e,i)=>`<tr class="row"><td><input dat
 function render(){
   const m=months[cur];
   $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${id==cur?'on':''}">${esc(months[id].label||id)}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
-  if(!m){$('lBody').innerHTML='<tr><td class="ro" style="padding:20px">No months yet. Click + at the bottom to start one.</td></tr>';$('rBody').innerHTML='';return}
+  if(!m){$('wBody').innerHTML='';$('lBody').innerHTML='<tr><td class="ro" style="padding:20px">No months yet. Click + at the bottom to start one.</td></tr>';$('rBody').innerHTML='';return}
   $('lBody').innerHTML=
    `<tr class="title"><td colspan="3">Monthly Expenses (Bills, Food, and Savings)</td></tr>
     <tr class="hd"><td>Bills Name</td><td>Date</td><td>Amount</td></tr>`+
@@ -180,8 +184,8 @@ function render(){
     <tr><td class="ro">Total In Monthly Expenses</td><td class="ro">Monthly</td><td class="amt" id="vExp"></td></tr>
     <tr><td class="ro">Estimated Bonus</td><td class="ro">Monthly</td>${amtCell(m.bonus,'data-top="bonus"')}</tr>
     <tr class="green sep"><td class="ro">Total In Projected Savings</td><td class="ro">Monthly</td><td class="amt" id="vSav"></td></tr>
-    <tr><td colspan="3" class="gap" style="border-left:0;border-right:0"></td></tr>
-    <tr class="big sep"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
+`;
+  $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
     <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+entryRows(m.wants,'wants',false);
   $('rBody').innerHTML=
    `<tr class="big"><td colspan="2"><input data-top="sideTitle" value="${esc(m.sideTitle||'Food Spending')}" style="font-weight:700;font-size:20px" aria-label="List name"></td><td class="amt" id="vSide"></td></tr>
