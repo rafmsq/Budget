@@ -33,6 +33,7 @@ td.ty input{font-weight:600;text-align:left}
 .sum td{padding:0 8px;font-weight:700;font-size:14px}.sum td.amt{text-align:right}
 .sum .tot td{background:#000;color:#fff;font-size:17px;text-align:center}
 .bal{font-size:20px;font-weight:700}
+.editbox{border:1px dashed var(--mute)!important;border-radius:4px}
 table{width:100%;border-collapse:collapse;background:var(--cell);table-layout:fixed}
 td{border:1px solid var(--thin);padding:0;height:34px;vertical-align:middle}
 .t{border:2px solid var(--rule)}
@@ -150,7 +151,7 @@ let months={},cur=null,pending=false,undoFn=null,pushT=null;
 const LK='budget-months-v1',CK='budget-gist-cfg';
 const ids=()=>Object.keys(months).sort().reverse();
 const status=t=>$('status').textContent=t;
-const calc=m=>{const exp=-sum(m.bills);return{exp,sav:r2((+m.paycheck||0)+exp+(+m.bonus||0)),wl:r2((+m.wantsBudget||0)+sum(m.wants)),sl:r2((+m.sideBudget||0)+sum(m.side))}};
+const calc=m=>{const exp=-sum(m.bills);return{exp,sav:r2((+m.paycheck||0)+exp+(+m.bonus||0)),wl:r2((+m.wantsBudget||0)+sum(m.wants)+(m.linkSpent?sumIf(m,'spent'):0)),sl:r2((+m.sideBudget||0)+sum(m.side))}};
 const cfg=()=>{try{return JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){return{}}};
 const setCfg=c=>{try{localStorage.setItem(CK,JSON.stringify(c))}catch(e){}};
 const gh=(path,opt={})=>fetch('https://api.github.com'+path,{...opt,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg().token,...(opt.body?{'Content-Type':'application/json'}:{})}});
@@ -185,15 +186,14 @@ function render(){
     <tr><td class="ro">Estimated Bonus</td><td class="ro">Monthly</td>${amtCell(m.bonus,'data-top="bonus"')}</tr>
     <tr class="green sep"><td class="ro">Total In Projected Savings</td><td class="ro">Monthly</td><td class="amt" id="vSav"></td></tr>
 `;
-  $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
-    <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+entryRows(m.wants,'wants',false);
+  renderWants(m);
   $('rBody').innerHTML=
    `<tr class="big"><td colspan="2"><input data-top="sideTitle" value="${esc(m.sideTitle||'Food Spending')}" style="font-weight:700;font-size:20px" aria-label="List name"></td><td class="amt" id="vSide"></td></tr>
     <tr><td class="ro small" colspan="2">${m.sideFlip?'Card balance (purchases add up)':'Starts the month at'}</td>${m.sideFlip?'<td></td>':amtCell(m.sideBudget,'data-top="sideBudget"')}</tr>
     <tr class="hd"><td>${m.sideFlip?'Purchase':'Food Type'}</td><td>Date</td><td>Amount</td></tr>`+entryRows(m.side,'side',!!m.sideFlip);
   const bw=m.bw||(m.bw=[]);
-  $('bwBody').innerHTML=`<tr class="big"><td colspan="2" class="ro" style="font-size:20px">Bi-Weekly Spending</td><td class="ro small" style="font-size:12px">Balance</td><td class="amt bal" id="vBal"></td></tr>
-    <tr><td colspan="3" class="ro small" style="text-align:right">Starting balance</td>${m.bwStart==null?'<td class="amt"><input data-top="bwStart" inputmode="decimal" placeholder="none"></td>':amtCell(m.bwStart,'data-top="bwStart"')}</tr>
+  $('bwBody').innerHTML=`<tr class="big"><td colspan="2" class="ro" style="font-size:20px">Bi-Weekly Spending</td><td class="ro small" style="font-size:12px">Balance</td><td class="amt bal"><input id="vBal" data-top="bal" inputmode="decimal" class="editbox" style="font-size:19px;font-weight:700" aria-label="Balance"></td></tr>
+    <tr><td colspan="3" class="ro small" style="text-align:right">Starting balance</td><td class="amt"><input data-top="bwStart" inputmode="decimal" class="editbox" placeholder="type amount" value="${m.bwStart==null?'':esc(money(m.bwStart))}" aria-label="Starting balance"></td></tr>
     <tr class="hd"><td>Type</td><td>Note</td><td>Date</td><td>AMT Spent</td></tr>`+
     bw.map((e,i)=>`<tr class="row"><td class="ty ${tyCls(e.t)}"><input list="types" data-k="bw" data-i="${i}" data-f="t" value="${esc(e.t)}"></td><td><input data-k="bw" data-i="${i}" data-f="n" value="${esc(e.n)}" style="text-align:left"></td><td><input data-k="bw" data-i="${i}" data-f="d" value="${esc(e.d)}"></td><td class="amt" style="position:relative"><input data-k="bw" data-i="${i}" data-f="a" inputmode="decimal" class="${e.a<0?'neg':''}" value="${esc(money(e.a))}"><button class="x" data-del="bw" data-i="${i}" aria-label="Delete row">✕</button></td></tr>`).join('')+
     `<tr class="blank"><td><input list="types" data-new="bw" data-f="t" placeholder="Type"></td><td><input data-new="bw" data-f="n" placeholder="+ add" style="text-align:left"></td><td><input data-new="bw" data-f="d" placeholder="${esc(todayShort())}"></td><td class="amt"><input data-new="bw" data-f="a" inputmode="decimal" placeholder="-12.50"></td></tr>`;
@@ -211,7 +211,7 @@ function bwTotals(m){
     `<tr class="ty-gain"><td>Total Gained</td><td class="amt">${money(gained)}</td></tr>`+
     out.map(r=>`<tr class="${r[2]}"><td>${r[0]}</td><td class="amt">${money(r[1])}</td></tr>`).join('')+
     `<tr class="tot"><td colspan="2">${money(all)}<br><span style="font-size:13px">Amount Total</span></td></tr>`;
-  $('vBal').textContent=m.bwStart==null?'—':money(r2(m.bwStart+all));
+  const vb=$('vBal');if(vb&&document.activeElement!==vb)vb.value=m.bwStart==null?'':money(r2(m.bwStart+all));if(vb)vb.placeholder='type amount';
 }
 function totals(){
   const m=months[cur];if(!m)return;const c=calc(m);
@@ -221,10 +221,21 @@ function totals(){
 
 function onChange(t){
   const m=months[cur];if(!m)return;
+  if(t.dataset.top=='linkSpent'){m.linkSpent=t.checked;save(cur);renderWants(m);totals();return}
+  if(t.dataset.top=='bal'){const v=pnum(t.value);if(v!==null){m.bwStart=r2(v-sum(m.bw));const sb=document.querySelector('[data-top="bwStart"]');if(sb)sb.value=money(m.bwStart)}save(cur);totals();t.value=m.bwStart==null?'':money(r2(m.bwStart+sum(m.bw)));return}
   if(t.dataset.top){const f=t.dataset.top;if(f=='sideTitle')m[f]=t.value.trim();else{const v=pnum(t.value);if(f=='bwStart'&&v===null){m[f]=null;t.value=''}else{m[f]=v===null?0:r2(v);t.value=f=='wantsBudget'?r2(m[f]).toFixed(2):money(m[f])}}}
   else if(t.dataset.k){const row=m[t.dataset.k][+t.dataset.i],f=t.dataset.f;if(f=='a'){const v=pnum(t.value);row.a=v===null?0:r2(v);t.value=money(row.a);if(t.dataset.k!='bills')t.classList.toggle('neg',(t.dataset.k=='side'&&m.sideFlip)?row.a>0:row.a<0)}else{row[f]=t.value.trim();if(f=='t'){const td=t.closest('td');td.className='ty '+tyCls(row.t)}}}
   else return;
+  if(t.dataset.k=='bw'&&m.linkSpent&&(t.dataset.f=='t'||t.dataset.f=='a'))renderWants(m);
   save(cur);totals();
+}
+function renderWants(m){
+  const sp=(m.bw||[]).filter(e=>(e.t||'').trim().toLowerCase()=='spent');
+  $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
+    <tr><td colspan="3" class="ro small" style="text-align:left;padding:6px 8px"><label style="cursor:pointer"><input type="checkbox" data-top="linkSpent" ${m.linkSpent?'checked':''} style="width:auto;height:auto;vertical-align:middle;margin-right:6px">Add my Bi-Weekly “Spent” rows here automatically</label></td></tr>
+    <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+
+    (m.linkSpent?sp.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-spent" style="text-align:left">${esc(e.n)} <span class="small" style="color:#555">(Bi-Weekly)</span></td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
+    entryRows(m.wants,'wants',false);
 }
 function commitNew(key,focusAfter){
   const m=months[cur];const ins=[...document.querySelectorAll(`[data-new="${key}"]`)];const g=f=>ins.find(i=>i.dataset.f==f).value.trim();
@@ -253,7 +264,7 @@ function nextOf(id){const [y,mo]=id.split('-').map(Number);const ny=mo==12?y+1:y
 $('tabs').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id=='addMonth'){const l=ids(),src=months[l[0]];let nx;if(src)nx=nextOf(l[0]);else{const d=new Date();nx={id:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),label:''};const yy=String(d.getFullYear()).slice(2),m=d.getMonth()+1;nx.label=`${m}/1/${yy} - ${m}/${new Date(d.getFullYear(),m,0).getDate()}/${yy}`}
-    if(!months[nx.id])months[nx.id]={label:nx.label,bills:src?src.bills.map(x=>({...x})):[],paycheck:src?src.paycheck:0,bonus:src?src.bonus:0,wantsBudget:src?src.wantsBudget:400,sideTitle:src?src.sideTitle:'Food Spending',sideBudget:src?src.sideBudget:0,sideFlip:src?!!src.sideFlip:false,wants:[],side:[],bw:[],bwStart:src&&src.bwStart!=null?r2(src.bwStart+sum(src.bw)):null};
+    if(!months[nx.id])months[nx.id]={label:nx.label,bills:src?src.bills.map(x=>({...x})):[],paycheck:src?src.paycheck:0,bonus:src?src.bonus:0,wantsBudget:src?src.wantsBudget:400,sideTitle:src?src.sideTitle:'Food Spending',sideBudget:src?src.sideBudget:0,sideFlip:src?!!src.sideFlip:false,linkSpent:true,wants:[],side:[],bw:[],bwStart:src&&src.bwStart!=null?r2(src.bwStart+sum(src.bw)):null};
     cur=nx.id;save(cur);render();status('Started '+nx.label+' with last month’s bills');return}
   cur=b.dataset.id;try{localStorage.setItem('budget-cur',cur)}catch(er){}render();scrollTo({top:0});
 });
