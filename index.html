@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monthly Budget</title>
+<meta name="claude:search" content="A personal monthly budget laid out like a spreadsheet. Bills, paycheck and projected savings on the left, a spending list on the right, and month tabs along the bottom; type straight into the rows and the totals update. Also called a budget sheet, expense tracker or monthly ledger.">
+<style>
+/* VOICE: plain, familiar — it should feel like the Google Sheet it replaces
+   IDEA: a spreadsheet tab: bordered tables, bold headers, green total cells, tabs at the bottom
+   PICTURE: the two tables themselves, side by side, typed into directly
+   COLOUR+TYPE: white grid, black rules, sheet green #00ff00-ish softened, Arial/Roboto
+   LAYOUT: two tables side by side → stacked on phones; sticky month tabs at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#f8f9fa,#1b1c1f);--cell:light-dark(#fff,#24262a);--ink:light-dark(#111,#e8e8e8);--mute:light-dark(#666,#9a9a9a);--rule:light-dark(#000,#888);--thin:light-dark(#d4d4d4,#3a3c41);--green:light-dark(#00e640,#1e7d3a);--greenink:light-dark(#000,#eafff0);--neg:light-dark(#c5221f,#ff8a80);--tab:light-dark(#e8eaed,#2c2e33);--acc:#1a73e8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Roboto,Arial,system-ui,sans-serif;overflow-x:clip;padding-bottom:70px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1900px;margin:0 auto;padding:18px max(2vw,10px)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.1fr);gap:36px;align-items:start;padding-right:30px}
+@media(max-width:1450px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bwcol{grid-column:1/-1}}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.bwgrid{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start}
+@media(max-width:700px){.bwgrid{grid-template-columns:minmax(0,1fr)}}
+.c-type{width:20%}.c-note{width:40%}.c-d2{width:18%}.c-a2{width:22%}
+.ty-food{background:#ff00ff!important;color:#000}.ty-bills{background:#dd7e6b!important;color:#000}.ty-spent{background:#ffff00!important;color:#000}.ty-gain{background:#00ff00!important;color:#000}.ty-savings{background:#ff9900!important;color:#000}
+td.ty input{font-weight:600;text-align:left}
+.sum td{padding:0 8px;font-weight:700;font-size:14px}.sum td.amt{text-align:right}
+.sum .tot td{background:#000;color:#fff;font-size:17px;text-align:center}
+.bal{font-size:20px;font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--cell);table-layout:fixed}
+td{border:1px solid var(--thin);padding:0;height:34px;vertical-align:middle}
+.t{border:2px solid var(--rule)}
+.title td{font-weight:700;font-size:22px;text-align:center;padding:6px;border-bottom:2px solid var(--rule)}
+.hd td{font-weight:700;text-align:center;font-size:17px;border-bottom:2px solid var(--rule)}
+.c-name{width:46%}.c-date{width:24%}.c-amt{width:30%}
+td input{width:100%;height:34px;border:0;background:transparent;font:inherit;font-size:16px;color:inherit;text-align:center;padding:0 6px}
+td input:focus{outline:2px solid var(--acc);outline-offset:-2px;background:light-dark(#e8f0fe,#1f2d44)}
+td.amt input,td.amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.amt{padding-right:8px}td.amt input{padding-right:8px}
+td.ro{text-align:center;padding:0 6px}
+.neg{color:var(--neg)}
+.green td{background:var(--green);color:var(--greenink)}
+.green td input{color:var(--greenink)}
+.sep td{border-top:3px solid var(--rule)}
+.big td{font-size:20px;font-weight:700}
+.blank input::placeholder{color:var(--mute);opacity:.7}
+.row{position:relative}
+.x{position:absolute;right:-30px;top:4px;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--mute);cursor:pointer;font-size:15px;opacity:0}
+tr:hover .x,.x:focus{opacity:1}
+@media(hover:none){.x{opacity:.6}}
+@media(max-width:820px){.grid{padding-right:0}.x{right:2px}tr.row td.amt input{padding-right:32px}}
+.gap{height:22px}
+.note{color:var(--mute);font-size:13px;margin:6px 2px 0}
+.small{font-size:13px;color:var(--mute);font-weight:400}
+.budgetin{width:90px!important;display:inline-block;height:26px!important;border:1px solid var(--thin)!important;border-radius:4px;text-align:right!important}
+</style>
+<main class="wrap">
+  <div class="grid">
+    <div>
+      <table class="t" id="left">
+        <colgroup><col class="c-name"><col class="c-date"><col class="c-amt"></colgroup>
+        <tbody id="lBody"></tbody>
+      </table>
+    </div>
+    <div>
+      <table class="t" id="right">
+        <colgroup><col class="c-name"><col class="c-date"><col class="c-amt"></colgroup>
+        <tbody id="rBody"></tbody>
+      </table>
+      <p class="note">Type in the empty row at the bottom of any list to add something. Spending is negative, like in your sheet (e.g. -12.50). Hover a row and click ✕ to delete it.</p>
+      <p class="note" id="status">Loading…</p>
+    </div>
+    <div class="bwcol">
+      <div class="bwgrid">
+        <table class="t" id="bwT">
+          <colgroup><col class="c-type"><col class="c-note"><col class="c-d2"><col class="c-a2"></colgroup>
+          <tbody id="bwBody"></tbody>
+        </table>
+        <table class="t sum"><tbody id="sumBody"></tbody></table>
+      </div>
+      <p class="note">Type is colored like your sheet: Food, Bills, Spent, Savings, and money in (Paycheck, Bonus, Wex, Payment, Returns, Reimbursement).</p>
+    </div>
+  </div>
+  <datalist id="types"><option value="Food"><option value="Bills"><option value="Spent"><option value="Savings"><option value="Paycheck"><option value="Bonus"><option value="Wex"><option value="Payment"><option value="Returns"><option value="Reimbursement"></datalist>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--tab);border-top:1px solid var(--thin);display:flex;align-items:center;gap:4px;padding:6px 8px;overflow-x:auto;z-index:3}
+.tabs button{flex:none;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);padding:0 14px;height:40px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--cell);color:var(--acc);font-weight:700;box-shadow:0 1px 3px #0003}
+.tabs .plus{font-size:22px;width:44px;padding:0}
+.toast{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);background:#323232;color:#fff;border-radius:8px;padding:6px 6px 6px 14px;display:none;gap:10px;align-items:center;z-index:5}
+.toast.on{display:flex}.toast button{background:transparent;border:0;color:#8ab4f8;font:inherit;font-weight:700;height:36px;padding:0 10px;cursor:pointer}
+</style>
+<nav class="tabs" id="tabs" aria-label="Months"></nav>
+
+<style>
+.gear{position:fixed;bottom:6px;right:10px;z-index:4;border:1px solid var(--thin);background:var(--cell);color:var(--ink);border-radius:8px;height:40px;padding:0 14px;font:inherit;cursor:pointer}
+.dlg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-start;justify-content:center;z-index:6;padding:40px 12px;overflow:auto}
+.dlg.on{display:flex}
+.dlg .box{background:var(--cell);color:var(--ink);border-radius:12px;max-width:560px;width:100%;padding:20px;box-shadow:0 20px 50px #0008}
+.dlg h2{margin:0 0 6px;font-size:20px}.dlg h3{margin:18px 0 6px;font-size:16px}
+.dlg label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+.dlg input,.dlg textarea{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--thin);border-radius:8px;background:var(--bg);color:var(--ink)}
+.dlg textarea{height:90px;font-size:13px}
+.dlg .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dlg button{min-height:42px;border-radius:8px;border:1px solid var(--thin);background:var(--bg);color:var(--ink);font:inherit;padding:0 14px;cursor:pointer}
+.dlg .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.dlg .msg{font-size:14px;margin-top:8px;color:var(--mute)}
+</style>
+<button class="gear" id="gear">Settings</button>
+<div class="dlg" id="dlg"><div class="box">
+  <h2>Settings</h2>
+  <h3>1. Import your data</h3>
+  <p class="msg">Paste what you copied from the Claude version, or pick a .json backup.</p>
+  <textarea id="impTxt" placeholder='{"months":{...}}'></textarea>
+  <div class="row2"><button class="pri" id="impBtn">Import pasted data</button><input type="file" id="impFile" accept=".json,application/json" style="width:auto;border:0;padding:8px 0"></div>
+  <h3>2. Sync across devices with GitHub</h3>
+  <label for="tok">GitHub token (needs only the "gist" permission)</label><input id="tok" type="password" autocomplete="off">
+  <label for="gid">Gist ID (leave blank and click Create to make a new private one)</label><input id="gid" autocomplete="off">
+  <div class="row2"><button class="pri" id="saveCfg">Save and sync</button><button id="mkGist">Create new private gist</button></div>
+  <h3>Backup</h3>
+  <div class="row2"><button id="expBtn">Download backup (.json)</button></div>
+  <p class="msg" id="smsg"></p>
+  <div class="row2" style="justify-content:flex-end"><button id="closeDlg">Close</button></div>
+</div></div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=x=>Math.round((+x||0)*100)/100;
+const money=x=>{x=r2(x);return (x<0?'-$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
+const pnum=s=>{const t=String(s).replace(/[$,\s]/g,'');const neg=/^\(.*\)$/.test(t);const v=parseFloat(t.replace(/[()]/g,''));return isNaN(v)?null:(neg?-v:v)};
+const sum=a=>r2((a||[]).reduce((t,e)=>t+(+e.a||0),0));
+const todayShort=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)};
+
+let months={},cur=null,pending=false,undoFn=null,pushT=null;
+const LK='budget-months-v1',CK='budget-gist-cfg';
+const ids=()=>Object.keys(months).sort().reverse();
+const status=t=>$('status').textContent=t;
+const calc=m=>{const exp=-sum(m.bills);return{exp,sav:r2((+m.paycheck||0)+exp+(+m.bonus||0)),wl:r2((+m.wantsBudget||0)+sum(m.wants)),sl:r2((+m.sideBudget||0)+sum(m.side))}};
+const cfg=()=>{try{return JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){return{}}};
+const setCfg=c=>{try{localStorage.setItem(CK,JSON.stringify(c))}catch(e){}};
+const gh=(path,opt={})=>fetch('https://api.github.com'+path,{...opt,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg().token,...(opt.body?{'Content-Type':'application/json'}:{})}});
+function saveLocal(dirty){try{localStorage.setItem(LK,JSON.stringify({months,dirty:!!dirty}))}catch(e){}}
+function save(){saveLocal(true);const c=cfg();if(!c.token||!c.gist){status('Saved on this device. Set up GitHub sync to see it on your other devices.');return}
+  status('Saving…');clearTimeout(pushT);pushT=setTimeout(push,1200)}
+async function push(){const c=cfg();if(!c.token||!c.gist)return;
+  try{const r=await gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{'budget.json':{content:JSON.stringify({months,updated:Date.now()})}}})});
+    if(!r.ok)throw new Error('GitHub said '+r.status);saveLocal(false);status('All changes saved and synced')}catch(e){status('Saved on this device, but GitHub sync failed ('+e.message+'). It will retry on your next change.')}}
+async function pull(){const c=cfg();if(!c.token||!c.gist)return false;
+  status('Syncing with GitHub…');
+  try{const r=await gh('/gists/'+c.gist);if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();const f=j.files&&j.files['budget.json'];if(!f)throw new Error('no budget.json in that gist');
+    let txt=f.content;if(f.truncated){txt=await (await fetch(f.raw_url)).text()}
+    const d=JSON.parse(txt);months=d.months||{};saveLocal(false);status('Synced with GitHub');return true}catch(e){status('Could not sync with GitHub ('+e.message+'). Showing what is saved on this device.');return false}}
+
+
+const amtCell=(v,attrs)=>`<td class="amt"><input ${attrs} value="${v===''?'':esc(money(v))}" inputmode="decimal"></td>`;
+const entryRows=(list,key,flip)=>list.map((e,i)=>`<tr class="row"><td><input data-k="${key}" data-i="${i}" data-f="n" value="${esc(e.n)}"></td><td><input data-k="${key}" data-i="${i}" data-f="d" value="${esc(e.d)}"></td><td class="amt" style="position:relative"><input data-k="${key}" data-i="${i}" data-f="a" inputmode="decimal" class="${(flip?e.a>0:e.a<0)?'neg':''}" value="${esc(money(e.a))}"><button class="x" data-del="${key}" data-i="${i}" aria-label="Delete row">✕</button></td></tr>`).join('')
+  +`<tr class="blank"><td><input data-new="${key}" data-f="n" placeholder="+ add"></td><td><input data-new="${key}" data-f="d" placeholder="${esc(todayShort())}"></td><td class="amt"><input data-new="${key}" data-f="a" inputmode="decimal" placeholder="${key=='side'&&flip?'12.50':'-12.50'}"></td></tr>`;
+
+function render(){
+  const m=months[cur];
+  $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${id==cur?'on':''}">${esc(months[id].label||id)}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
+  if(!m){$('lBody').innerHTML='<tr><td class="ro" style="padding:20px">No months yet. Click + at the bottom to start one.</td></tr>';$('rBody').innerHTML='';return}
+  $('lBody').innerHTML=
+   `<tr class="title"><td colspan="3">Monthly Expenses (Bills, Food, and Savings)</td></tr>
+    <tr class="hd"><td>Bills Name</td><td>Date</td><td>Amount</td></tr>`+
+   m.bills.map((b,i)=>`<tr class="row"><td><input data-k="bills" data-i="${i}" data-f="n" value="${esc(b.n)}"></td><td><input data-k="bills" data-i="${i}" data-f="d" value="${esc(b.d)}"></td><td class="amt" style="position:relative"><input data-k="bills" data-i="${i}" data-f="a" inputmode="decimal" value="${esc(money(b.a))}"><button class="x" data-del="bills" data-i="${i}" aria-label="Delete bill">✕</button></td></tr>`).join('')+
+   `<tr class="blank"><td><input data-new="bills" data-f="n" placeholder="+ add bill"></td><td><input data-new="bills" data-f="d" placeholder="Monthly"></td><td class="amt"><input data-new="bills" data-f="a" inputmode="decimal" placeholder="0.00"></td></tr>
+    <tr class="green sep"><td class="ro">Paycheck Total</td><td class="ro">Monthly</td>${amtCell(m.paycheck,'data-top="paycheck"')}</tr>
+    <tr><td class="ro">Total In Monthly Expenses</td><td class="ro">Monthly</td><td class="amt" id="vExp"></td></tr>
+    <tr><td class="ro">Estimated Bonus</td><td class="ro">Monthly</td>${amtCell(m.bonus,'data-top="bonus"')}</tr>
+    <tr class="green sep"><td class="ro">Total In Projected Savings</td><td class="ro">Monthly</td><td class="amt" id="vSav"></td></tr>
+    <tr><td colspan="3" class="gap" style="border-left:0;border-right:0"></td></tr>
+    <tr class="big sep"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
+    <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+entryRows(m.wants,'wants',false);
+  $('rBody').innerHTML=
+   `<tr class="big"><td colspan="2"><input data-top="sideTitle" value="${esc(m.sideTitle||'Food Spending')}" style="font-weight:700;font-size:20px" aria-label="List name"></td><td class="amt" id="vSide"></td></tr>
+    <tr><td class="ro small" colspan="2">${m.sideFlip?'Card balance (purchases add up)':'Starts the month at'}</td>${m.sideFlip?'<td></td>':amtCell(m.sideBudget,'data-top="sideBudget"')}</tr>
+    <tr class="hd"><td>${m.sideFlip?'Purchase':'Food Type'}</td><td>Date</td><td>Amount</td></tr>`+entryRows(m.side,'side',!!m.sideFlip);
+  const bw=m.bw||(m.bw=[]);
+  $('bwBody').innerHTML=`<tr class="big"><td colspan="2" class="ro" style="font-size:20px">Bi-Weekly Spending</td><td class="ro small" style="font-size:12px">Balance</td><td class="amt bal" id="vBal"></td></tr>
+    <tr><td colspan="3" class="ro small" style="text-align:right">Starting balance</td>${m.bwStart==null?'<td class="amt"><input data-top="bwStart" inputmode="decimal" placeholder="none"></td>':amtCell(m.bwStart,'data-top="bwStart"')}</tr>
+    <tr class="hd"><td>Type</td><td>Note</td><td>Date</td><td>AMT Spent</td></tr>`+
+    bw.map((e,i)=>`<tr class="row"><td class="ty ${tyCls(e.t)}"><input list="types" data-k="bw" data-i="${i}" data-f="t" value="${esc(e.t)}"></td><td><input data-k="bw" data-i="${i}" data-f="n" value="${esc(e.n)}" style="text-align:left"></td><td><input data-k="bw" data-i="${i}" data-f="d" value="${esc(e.d)}"></td><td class="amt" style="position:relative"><input data-k="bw" data-i="${i}" data-f="a" inputmode="decimal" class="${e.a<0?'neg':''}" value="${esc(money(e.a))}"><button class="x" data-del="bw" data-i="${i}" aria-label="Delete row">✕</button></td></tr>`).join('')+
+    `<tr class="blank"><td><input list="types" data-new="bw" data-f="t" placeholder="Type"></td><td><input data-new="bw" data-f="n" placeholder="+ add" style="text-align:left"></td><td><input data-new="bw" data-f="d" placeholder="${esc(todayShort())}"></td><td class="amt"><input data-new="bw" data-f="a" inputmode="decimal" placeholder="-12.50"></td></tr>`;
+  totals();
+}
+const GAIN=['bonus','wex','paycheck','reimbursement','payment','returns'];
+const tyCls=t=>{t=(t||'').trim().toLowerCase();return t=='food'?'ty-food':t=='bills'?'ty-bills':t=='spent'?'ty-spent':t=='savings'?'ty-savings':GAIN.includes(t)?'ty-gain':''};
+const sumIf=(m,t)=>r2((m.bw||[]).filter(e=>(e.t||'').trim().toLowerCase()==t).reduce((a,e)=>a+(+e.a||0),0));
+function bwTotals(m){
+  const rows=[['Bonus Sum','bonus'],["Wex's Sum",'wex'],['Paycheck Sum','paycheck'],['Reimbursement','reimbursement'],['Payment','payment'],['Returns','returns']].map(([l,t])=>[l,sumIf(m,t),'ty-gain']);
+  const gained=r2(rows.reduce((a,r)=>a+r[1],0));
+  const out=[['Savings',sumIf(m,'savings'),'ty-savings'],['Spent',sumIf(m,'spent'),'ty-spent'],['Bills',sumIf(m,'bills'),'ty-bills'],['Food',sumIf(m,'food'),'ty-food']];
+  const all=sum(m.bw);
+  $('sumBody').innerHTML=rows.map(r=>`<tr class="${r[2]}"><td>${r[0]}</td><td class="amt">${money(r[1])}</td></tr>`).join('')+
+    `<tr class="ty-gain"><td>Total Gained</td><td class="amt">${money(gained)}</td></tr>`+
+    out.map(r=>`<tr class="${r[2]}"><td>${r[0]}</td><td class="amt">${money(r[1])}</td></tr>`).join('')+
+    `<tr class="tot"><td colspan="2">${money(all)}<br><span style="font-size:13px">Amount Total</span></td></tr>`;
+  $('vBal').textContent=m.bwStart==null?'—':money(r2(m.bwStart+all));
+}
+function totals(){
+  const m=months[cur];if(!m)return;const c=calc(m);
+  const set=(id,v,neg)=>{const el=$(id);el.textContent=money(v);el.classList.toggle('neg',neg)};
+  set('vExp',c.exp,true);bwTotals(m);set('vSav',c.sav,false);set('vWants',c.wl,c.wl<0);set('vSide',c.sl,m.sideFlip?false:c.sl<0);
+}
+
+function onChange(t){
+  const m=months[cur];if(!m)return;
+  if(t.dataset.top){const f=t.dataset.top;if(f=='sideTitle')m[f]=t.value.trim();else{const v=pnum(t.value);if(f=='bwStart'&&v===null){m[f]=null;t.value=''}else{m[f]=v===null?0:r2(v);t.value=f=='wantsBudget'?r2(m[f]).toFixed(2):money(m[f])}}}
+  else if(t.dataset.k){const row=m[t.dataset.k][+t.dataset.i],f=t.dataset.f;if(f=='a'){const v=pnum(t.value);row.a=v===null?0:r2(v);t.value=money(row.a);if(t.dataset.k!='bills')t.classList.toggle('neg',(t.dataset.k=='side'&&m.sideFlip)?row.a>0:row.a<0)}else{row[f]=t.value.trim();if(f=='t'){const td=t.closest('td');td.className='ty '+tyCls(row.t)}}}
+  else return;
+  save(cur);totals();
+}
+function commitNew(key,focusAfter){
+  const m=months[cur];const ins=[...document.querySelectorAll(`[data-new="${key}"]`)];const g=f=>ins.find(i=>i.dataset.f==f).value.trim();
+  const n=g('n'),a=pnum(g('a'));if(!n&&a===null)return false;
+  const row={n,d:g('d')||(key=='bills'?'Monthly':todayShort()),a:a===null?0:r2(a)};if(key=='bw')row.t=g('t');(m[key]=m[key]||[]).push(row);save(cur);render();
+  if(focusAfter)document.querySelector(`[data-new="${key}"][data-f="${key=='bw'?'t':'n'}"]`)?.focus();
+  return true;
+}
+function toast(msg,fn){undoFn=fn;$('tmsg').textContent=msg;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+
+const main=document.querySelector('main');
+main.addEventListener('change',e=>{if(!e.target.dataset.new)onChange(e.target)});
+main.addEventListener('keydown',e=>{
+  const t=e.target;if(e.key!=='Enter'||t.tagName!=='INPUT')return;e.preventDefault();
+  if(t.dataset.new){const k=t.dataset.new;if(t.dataset.f=='a'){commitNew(k,true)}else{const nx=t.closest('td').nextElementSibling?.querySelector('input');nx?nx.focus():commitNew(k,true)}return}
+  onChange(t);const ins=[...main.querySelectorAll('input')];const i=ins.indexOf(t);
+  const below=ins.slice(i+1).find(x=>x.dataset.f==t.dataset.f||x.dataset.new&&x.dataset.f==t.dataset.f);(below||ins[i+1])?.focus();
+});
+main.addEventListener('focusout',e=>{const t=e.target;if(t.dataset&&(t.dataset.k||t.dataset.top))onChange(t);if(t.dataset&&t.dataset.new){setTimeout(()=>{const a=document.activeElement;if(!(a&&a.dataset&&a.dataset.new==t.dataset.new))commitNew(t.dataset.new,false)},0)}
+  setTimeout(()=>{if(pending&&!main.contains(document.activeElement)){pending=false;render()}},0)});
+main.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.f=='a'&&t.value)t.value=String(pnum(t.value)??'');if(t.select)t.select()});
+main.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const k=b.dataset.del,i=+b.dataset.i,id=cur,old=months[id][k][i];months[id][k].splice(i,1);save(id);render();toast('Deleted “'+(old.n||'row')+'”',()=>{months[id][k].splice(i,0,old);save(id);if(cur==id)render()})});
+$('undo').onclick=()=>{undoFn&&undoFn();undoFn=null;$('toast').classList.remove('on')};
+
+function nextOf(id){const [y,mo]=id.split('-').map(Number);const ny=mo==12?y+1:y,nm=mo==12?1:mo+1,last=new Date(ny,nm,0).getDate(),yy=String(ny).slice(2);return{id:ny+'-'+String(nm).padStart(2,'0'),label:`${nm}/1/${yy} - ${nm}/${last}/${yy}`}}
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id=='addMonth'){const l=ids(),src=months[l[0]];let nx;if(src)nx=nextOf(l[0]);else{const d=new Date();nx={id:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),label:''};const yy=String(d.getFullYear()).slice(2),m=d.getMonth()+1;nx.label=`${m}/1/${yy} - ${m}/${new Date(d.getFullYear(),m,0).getDate()}/${yy}`}
+    if(!months[nx.id])months[nx.id]={label:nx.label,bills:src?src.bills.map(x=>({...x})):[],paycheck:src?src.paycheck:0,bonus:src?src.bonus:0,wantsBudget:src?src.wantsBudget:400,sideTitle:src?src.sideTitle:'Food Spending',sideBudget:src?src.sideBudget:0,sideFlip:src?!!src.sideFlip:false,wants:[],side:[],bw:[],bwStart:src&&src.bwStart!=null?r2(src.bwStart+sum(src.bw)):null};
+    cur=nx.id;save(cur);render();status('Started '+nx.label+' with last month’s bills');return}
+  cur=b.dataset.id;try{localStorage.setItem('budget-cur',cur)}catch(er){}render();scrollTo({top:0});
+});
+
+
+function openSettings(){const c=cfg();$('tok').value=c.token||'';$('gid').value=c.gist||'';$('smsg').textContent='';$('dlg').classList.add('on')}
+$('gear').onclick=openSettings;$('closeDlg').onclick=()=>$('dlg').classList.remove('on');
+function doImport(txt){try{const d=JSON.parse(txt);const m=d.months||d;if(!m||typeof m!='object'||!Object.keys(m).length)throw new Error('no months found');months=m;cur=ids()[0];save();render();$('smsg').textContent='Imported '+ids().length+' months.'}catch(e){$('smsg').textContent='Could not import: '+e.message}}
+$('impBtn').onclick=()=>doImport($('impTxt').value);
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(f)doImport(await f.text())};
+$('expBtn').onclick=()=>{const b=new Blob([JSON.stringify({months},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='budget-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+$('saveCfg').onclick=async()=>{const c={token:$('tok').value.trim(),gist:$('gid').value.trim()};setCfg(c);if(!c.token||!c.gist){$('smsg').textContent='Saved. Add both a token and a Gist ID to sync.';return}
+  const local=ids().length;if(await pull()){if(!ids().length&&local){$('smsg').textContent='That gist was empty.'}cur=ids()[0]||null;render();$('smsg').textContent='Connected. '+ids().length+' months synced.'}else $('smsg').textContent=$('status').textContent};
+$('mkGist').onclick=async()=>{const token=$('tok').value.trim();if(!token){$('smsg').textContent='Paste your GitHub token first.';return}setCfg({token});
+  try{const r=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Monthly Budget data',public:false,files:{'budget.json':{content:JSON.stringify({months,updated:Date.now()})}}})});if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();setCfg({token,gist:j.id});$('gid').value=j.id;saveLocal(false);$('smsg').textContent='Created a private gist with your '+ids().length+' months. Use the same token and this Gist ID on your other devices.';status('All changes saved and synced')}catch(e){$('smsg').textContent='Could not create the gist: '+e.message}};
+render();
+(async()=>{
+  let local=null;try{local=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
+  if(local&&local.months){months=local.months}
+  const c=cfg();
+  if(c.token&&c.gist){if(local&&local.dirty){status('Sending changes made offline…');await push()}else await pull()}
+  else status(ids().length?'Saved on this device. Set up GitHub sync to see it on your other devices.':'No data yet: open Settings to import your data or connect GitHub.');
+  let s=null;try{s=localStorage.getItem('budget-cur')}catch(e){}cur=months[s]?s:ids()[0]||null;render();
+  if(!c.token||!ids().length)openSettings();
+})();
+}
+</script>
+</body>
+</html>
