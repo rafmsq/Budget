@@ -235,7 +235,7 @@ function renderSide(m){
     <tr><td class="ro small" colspan="2">${m.sideFlip?'Card balance (purchases add up)':'Starts the month at'}</td>${m.sideFlip?'<td></td>':'<td class="amt"><input data-top="sideBudget" inputmode="decimal" class="editbox" value="'+esc(money(m.sideBudget))+'" aria-label="Food starting amount"></td>'}</tr>
     <tr><td colspan="3" class="ro small" style="text-align:left;padding:6px 8px"><label style="cursor:pointer"><input type="checkbox" data-top="linkFood" ${m.linkFood?'checked':''} style="width:auto;height:auto;vertical-align:middle;margin-right:6px">Add my Bi-Weekly “Food” rows here automatically</label></td></tr>
     <tr class="hd"><td>${m.sideFlip?'Purchase':'Food Type'}</td><td>Date</td><td>Amount</td></tr>`+
-    (m.linkFood?fd.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-food" style="text-align:left">${esc(e.n)} <span class="small" style="color:#333">(Bi-Weekly)</span></td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
+    (m.linkFood?fd.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-food" style="text-align:left">${esc(e.n)}</td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
     entryRows(m.side,'side',!!m.sideFlip);
 }
 function renderWants(m){
@@ -243,7 +243,7 @@ function renderWants(m){
   $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
     <tr><td colspan="3" class="ro small" style="text-align:left;padding:6px 8px"><label style="cursor:pointer"><input type="checkbox" data-top="linkSpent" ${m.linkSpent?'checked':''} style="width:auto;height:auto;vertical-align:middle;margin-right:6px">Add my Bi-Weekly “Spent” rows here automatically</label></td></tr>
     <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+
-    (m.linkSpent?sp.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-spent" style="text-align:left">${esc(e.n)} <span class="small" style="color:#555">(Bi-Weekly)</span></td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
+    (m.linkSpent?sp.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-spent" style="text-align:left">${esc(e.n)}</td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
     entryRows(m.wants,'wants',false);
 }
 function commitNew(key,focusAfter){
