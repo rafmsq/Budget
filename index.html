@@ -75,7 +75,7 @@ tr:hover .x,.x:focus{opacity:1}
     </div>
     <div>
       <table class="t" id="right">
-        <colgroup><col class="c-name"><col class="c-date"><col class="c-amt"></colgroup>
+        <colgroup><col style="width:42%"><col style="width:24%"><col style="width:34%"></colgroup>
         <tbody id="rBody"></tbody>
       </table>
       <p class="note">Type in the empty row at the bottom of any list to add something. Spending is negative, like in your sheet (e.g. -12.50). Hover a row and click ✕ to delete it.</p>
@@ -248,13 +248,14 @@ function bwTotals(m){
 function totals(){
   const m=months[cur];if(!m)return;const c=calc(m);
   const set=(id,v,neg)=>{const el=$(id);el.textContent=money(v);el.classList.toggle('neg',neg)};
-  set('vExp',c.exp,true);bwTotals(m);set('vSav',c.sav,false);set('vWants',c.wl,c.wl<0);{const el=$('vSide');if(el.tagName=='INPUT'){if(document.activeElement!==el)el.value=money(c.sl);el.classList.toggle('neg',c.sl<0)}else set('vSide',c.sl,m.sideFlip?false:c.sl<0)}
+  set('vExp',c.exp,true);bwTotals(m);set('vSav',c.sav,false);{const el=$('vWants');if(el){if(document.activeElement!==el)el.value=money(c.wl);el.classList.toggle('neg',c.wl<0)}}{const el=$('vSide');if(el.tagName=='INPUT'){if(document.activeElement!==el)el.value=money(c.sl);el.classList.toggle('neg',c.sl<0)}else set('vSide',c.sl,m.sideFlip?false:c.sl<0)}
 }
 
 function onChange(t){
   const m=months[cur];if(!m)return;
   if(t.dataset.top=='linkFood'){if(t.checked&&m.sideFlip){const old={side:m.side,t:m.sideTitle,b:m.sideBudget},id=cur;m.side=[];m.sideFlip=false;m.sideTitle='Food Spending';m.sideBudget=foodStart(m);toast('Switched to Food Spending and cleared the old credit card rows',()=>{const x=months[id];x.side=old.side;x.sideFlip=true;x.sideTitle=old.t;x.sideBudget=old.b;x.linkFood=false;save(id);render()})}m.linkFood=t.checked;save(cur);renderSide(m);totals();return}
   if(t.dataset.top=='linkSpent'){m.linkSpent=t.checked;save(cur);renderWants(m);totals();return}
+  if(t.dataset.top=='wantsTotal'){const v=pnum(t.value);if(v!==null){m.wantsBudget=r2((+m.wantsBudget||0)+v-calc(m).wl);const wb=document.querySelector('[data-top="wantsBudget"]');if(wb)wb.value=r2(m.wantsBudget).toFixed(2)}save(cur);totals();return}
   if(t.dataset.top=='sideTotal'){const v=pnum(t.value);if(v!==null){const cur0=calc(m).sl;m.sideBudget=r2((+m.sideBudget||0)+v-cur0);const sb=document.querySelector('[data-top="sideBudget"]');if(sb)sb.value=money(m.sideBudget)}save(cur);totals();return}
   if(t.dataset.top=='bal'){const v=pnum(t.value);if(v!==null){m.bwStart=r2(v-sum(m.bw));const sb=document.querySelector('[data-top="bwStart"]');if(sb)sb.value=money(m.bwStart)}save(cur);totals();t.value=m.bwStart==null?'':money(r2(m.bwStart+sum(m.bw)));return}
   if(t.dataset.top){const f=t.dataset.top;if(f=='sideTitle')m[f]=t.value.trim();else{const v=pnum(t.value);if(f=='bwStart'&&v===null){m[f]=null;t.value=''}else{m[f]=v===null?0:r2(v);t.value=f=='wantsBudget'?r2(m[f]).toFixed(2):money(m[f])}}}
@@ -266,7 +267,7 @@ function onChange(t){
 const foodStart=m=>{const f=(m.bills||[]).find(b=>/food/i.test(b.n));return f?r2(f.a):0};
 function renderSide(m){
   const fd=(m.bw||[]).filter(e=>(e.t||'').trim().toLowerCase()=='food');
-  $('rBody').innerHTML=`<tr class="big"><td colspan="2"><input data-top="sideTitle" value="${esc(m.sideTitle||'Food Spending')}" style="font-weight:700;font-size:20px" aria-label="List name"></td>${m.sideFlip?'<td class="amt" id="vSide"></td>':'<td class="amt"><input id="vSide" data-top="sideTotal" inputmode="decimal" class="editbox" style="font-size:19px;font-weight:700" aria-label="Food money left"></td>'}</tr>
+  $('rBody').innerHTML=`<tr class="big"><td colspan="2"><input data-top="sideTitle" value="${esc(m.sideTitle||'Food Spending')}" style="font-weight:700;font-size:20px" aria-label="List name"></td>${m.sideFlip?'<td class="amt" id="vSide"></td>':'<td class="amt"><input id="vSide" data-top="sideTotal" inputmode="decimal" class="editbox" style="font-size:16px;font-weight:700;padding:0 3px" aria-label="Food money left"></td>'}</tr>
     <tr><td class="ro small" colspan="2">${m.sideFlip?'Card balance (purchases add up)':'Starts the month at'}</td>${m.sideFlip?'<td></td>':'<td class="amt"><input data-top="sideBudget" inputmode="decimal" class="editbox" value="'+esc(money(m.sideBudget))+'" aria-label="Food starting amount"></td>'}</tr>
     <tr><td colspan="3" class="ro small" style="text-align:left;padding:6px 8px"><label style="cursor:pointer"><input type="checkbox" data-top="linkFood" ${m.linkFood?'checked':''} style="width:auto;height:auto;vertical-align:middle;margin-right:6px">Add my Bi-Weekly “Food” rows here automatically</label></td></tr>
     <tr class="hd"><td>${m.sideFlip?'Purchase':'Food Type'}</td><td>Date</td><td>Amount</td></tr>`+
@@ -275,7 +276,7 @@ function renderSide(m){
 }
 function renderWants(m){
   const sp=(m.bw||[]).filter(e=>(e.t||'').trim().toLowerCase()=='spent');
-  $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt" id="vWants"></td></tr>
+  $('wBody').innerHTML=`<tr class="big"><td class="ro" colspan="2">Wants and Needs Budget <span class="small">of <input class="budgetin" data-top="wantsBudget" inputmode="decimal" value="${esc(r2(m.wantsBudget).toFixed(2))}" aria-label="Wants and Needs budget"></span></td><td class="amt"><input id="vWants" data-top="wantsTotal" inputmode="decimal" class="editbox" style="font-size:16px;font-weight:700;padding:0 3px" aria-label="Wants and Needs left"></td></tr>
     <tr><td colspan="3" class="ro small" style="text-align:left;padding:6px 8px"><label style="cursor:pointer"><input type="checkbox" data-top="linkSpent" ${m.linkSpent?'checked':''} style="width:auto;height:auto;vertical-align:middle;margin-right:6px">Add my Bi-Weekly “Spent” rows here automatically</label></td></tr>
     <tr class="hd"><td>Wants and Needs Spending</td><td>Date</td><td>Amount</td></tr>`+
     (m.linkSpent?sp.map(e=>`<tr title="Comes from Bi-Weekly Spending. Edit it there."><td class="ro ty-spent" style="text-align:left">${esc(e.n)}</td><td class="ro">${esc(e.d)}</td><td class="amt ${e.a<0?'neg':''}">${esc(money(e.a))}</td></tr>`).join(''):'')+
