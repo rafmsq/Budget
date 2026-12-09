@@ -99,6 +99,7 @@ tr:hover .x,.x:focus{opacity:1}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--tab);border-top:1px solid var(--thin);display:flex;align-items:center;gap:4px;padding:6px 120px 6px 8px;overflow-x:auto;z-index:3}
 .tabs button{flex:none;border:0;background:transparent;font:inherit;font-size:15px;color:var(--ink);padding:0 14px;height:40px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .tabs button.on{background:var(--cell);color:var(--acc);font-weight:700;box-shadow:0 1px 3px #0003}
+.tabs .delm{margin-left:10px;font-size:13px;color:var(--neg);padding:2px 6px;border-radius:4px}.tabs .delm:hover{background:var(--cell)}
 .tabs .plus{font-size:22px;width:44px;padding:0}
 .toast{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);background:#323232;color:#fff;border-radius:8px;padding:6px 6px 6px 14px;display:none;gap:10px;align-items:center;z-index:5}
 .toast.on{display:flex}.toast button{background:transparent;border:0;color:#8ab4f8;font:inherit;font-weight:700;height:36px;padding:0 10px;cursor:pointer}
@@ -147,6 +148,7 @@ const pnum=s=>{const t=String(s).replace(/[$,\s]/g,'');const neg=/^\(.*\)$/.test
 const sum=a=>r2((a||[]).reduce((t,e)=>t+(+e.a||0),0));
 const todayShort=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)};
 
+let armed=null,armT=null;
 let months={},cur=null,pending=false,undoFn=null,pushT=null;
 const LK='budget-months-v1',CK='budget-gist-cfg';
 const ids=()=>Object.keys(months).sort().reverse();
@@ -174,7 +176,7 @@ const entryRows=(list,key,flip)=>list.map((e,i)=>`<tr class="row"><td><input dat
 
 function render(){
   const m=months[cur];
-  $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${id==cur?'on':''}">${esc(months[id].label||id)}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
+  $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${id==cur?'on':''}">${esc(months[id].label||id)}${id==cur?`<span class="delm" data-delm="${esc(id)}" title="Delete this month">${armed==id?'Delete? click again':'✕'}</span>`:''}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
   if(!m){$('wBody').innerHTML='';$('lBody').innerHTML='<tr><td class="ro" style="padding:20px">No months yet. Click + at the bottom to start one.</td></tr>';$('rBody').innerHTML='';return}
   $('lBody').innerHTML=
    `<tr class="title"><td colspan="3">Monthly Expenses (Bills, Food, and Savings)</td></tr>
@@ -271,6 +273,7 @@ $('undo').onclick=()=>{undoFn&&undoFn();undoFn=null;$('toast').classList.remove(
 
 function nextOf(id){const [y,mo]=id.split('-').map(Number);const ny=mo==12?y+1:y,nm=mo==12?1:mo+1,last=new Date(ny,nm,0).getDate(),yy=String(ny).slice(2);return{id:ny+'-'+String(nm).padStart(2,'0'),label:`${nm}/1/${yy} - ${nm}/${last}/${yy}`}}
 $('tabs').addEventListener('click',e=>{
+  const dm=e.target.closest('[data-delm]');if(dm){e.stopPropagation();const id=dm.dataset.delm;if(armed!==id){armed=id;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000);render();return}armed=null;const old=months[id];delete months[id];save(id);cur=ids()[0]||null;render();toast('Deleted '+(old.label||id),()=>{months[id]=old;cur=id;save(id);render()});return}
   const b=e.target.closest('button');if(!b)return;
   if(b.id=='addMonth'){const l=ids(),src=months[l[0]];let nx;if(src)nx=nextOf(l[0]);else{const d=new Date();nx={id:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),label:''};const yy=String(d.getFullYear()).slice(2),m=d.getMonth()+1;nx.label=`${m}/1/${yy} - ${m}/${new Date(d.getFullYear(),m,0).getDate()}/${yy}`}
     if(!months[nx.id])months[nx.id]={label:nx.label,bills:src?src.bills.map(x=>({...x})):[],paycheck:src?src.paycheck:0,bonus:src?src.bonus:0,wantsBudget:src?src.wantsBudget:400,sideTitle:'Food Spending',sideBudget:src&&!src.sideFlip?src.sideBudget:(src?foodStart(src):0),sideFlip:false,linkFood:true,linkSpent:true,wants:[],side:[],bw:[],bwStart:src&&src.bwStart!=null?r2(src.bwStart+sum(src.bw)):null};
