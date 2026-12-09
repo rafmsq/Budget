@@ -109,23 +109,23 @@ tr.dragging td{opacity:.45}tr.drop-above td{box-shadow:inset 0 3px 0 var(--acc)}
 
 <style>
 #stashView{display:none}
-.sgrid{display:grid;grid-template-columns:minmax(0,1fr) 240px minmax(0,0.8fr) minmax(0,2.3fr);gap:32px;align-items:start;padding-right:30px}
+.sgrid{display:grid;grid-template-columns:minmax(0,1.25fr) 230px minmax(0,1fr) minmax(0,2.1fr);gap:32px;align-items:start;padding-right:30px}
 @media(max-width:1350px){.sgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:820px){.sgrid{grid-template-columns:minmax(0,1fr)}}
 .sh-green td{background:var(--green);color:var(--greenink);font-weight:700;font-size:18px;text-align:center;padding:6px}
 .sh-red td{background:#ff0000;color:#000;font-weight:700;font-size:17px;text-align:center;padding:6px}
 .stot td{font-weight:700;padding:0 10px}.stot td.amt{text-align:right}
 .stot .green td{background:var(--green)}
-#carBody input,#carBody td,#histBody input,#stTot input{font-size:14px}#carBody .hd td{font-size:14px}
+#carBody input,#carBody td,#histBody input,#stTot input,#stBody input,#acvBody input{font-size:14px}#carBody .hd td{font-size:14px}
 </style>
 <div class="wrap" id="stashView"><div class="sgrid">
   <div>
-    <table class="t"><colgroup><col style="width:16%"><col style="width:38%"><col style="width:46%"></colgroup><tbody id="stBody"></tbody></table>
-    <table class="t" style="margin-top:30px"><colgroup><col style="width:16%"><col style="width:38%"><col style="width:46%"></colgroup><tbody id="acvBody"></tbody></table>
+    <table class="t"><colgroup><col style="width:11%"><col style="width:35%"><col style="width:54%"></colgroup><tbody id="stBody"></tbody></table>
+    <table class="t" style="margin-top:30px"><colgroup><col style="width:11%"><col style="width:35%"><col style="width:54%"></colgroup><tbody id="acvBody"></tbody></table>
   </div>
   <div><table class="t stot"><colgroup><col style="width:55%"><col style="width:45%"></colgroup><tbody id="stTot"></tbody></table>
     <p class="note">Savings adds up your stash list. ACV Profit Lock adds up the ACV lock boxes. Savings Total = Savings + ACV Profit + ACV Profit Lock.</p></div>
-  <div><table class="t"><colgroup><col style="width:50%"><col style="width:50%"></colgroup><tbody id="histBody"></tbody></table></div>
+  <div><table class="t"><colgroup><col style="width:56%"><col style="width:44%"></colgroup><tbody id="histBody"></tbody></table></div>
   <div><table class="t"><colgroup><col style="width:17%"><col style="width:15%"><col style="width:15%"><col style="width:17%"><col style="width:19%"><col style="width:17%"></colgroup><tbody id="carBody"></tbody></table>
     <p class="note">Balance Left = starting balance minus every Principal and Extra paid. Interest Paid = monthly payment minus Principal.</p></div>
 </div></div>
@@ -201,13 +201,13 @@ const entryRows=(list,key,flip)=>list.map((e,i)=>`<tr class="row"><td><input dat
   +`<tr class="blank"><td><input data-new="${key}" data-f="n" placeholder="+ add"></td><td><input data-new="${key}" data-f="d" placeholder="${esc(todayShort())}"></td><td class="amt"><input data-new="${key}" data-f="a" inputmode="decimal" placeholder="${key=='side'&&flip?'12.50':'-12.50'}"></td></tr>`;
 
 function renderTabsOnly(){
-  $('tabs').innerHTML=`<button data-view="stash" class="${view=='stash'?'on':''}" style="font-weight:700">New Stash</button>`+ids().map(id=>`<button data-id="${esc(id)}" class="${view=='month'&&id==cur?'on':''}">${esc(months[id].label||id)}${view=='month'&&id==cur?`<span class="delm" data-delm="${esc(id)}" title="Delete this month">${armed==id?'Delete? click again':'✕'}</span>`:''}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
+  $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${view=='month'&&id==cur?'on':''}">${esc(months[id].label||id)}${view=='month'&&id==cur?`<span class="delm" data-delm="${esc(id)}" title="Delete this month">${armed==id?'Delete? click again':'✕'}</span>`:''}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>'+`<button data-view="stash" class="${view=='stash'?'on':''}" style="font-weight:700;margin-left:8px">New Stash</button>`;
 }
 function render(){
   $('stashView').style.display=view=='stash'?'block':'none';document.querySelector('main').style.display=view=='stash'?'none':'block';
   if(view=='stash'){renderTabsOnly();renderStash();return}
   const m=months[cur];
-  $('tabs').innerHTML=`<button data-view="stash" class="${view=='stash'?'on':''}" style="font-weight:700">New Stash</button>`+ids().map(id=>`<button data-id="${esc(id)}" class="${view=='month'&&id==cur?'on':''}">${esc(months[id].label||id)}${view=='month'&&id==cur?`<span class="delm" data-delm="${esc(id)}" title="Delete this month">${armed==id?'Delete? click again':'✕'}</span>`:''}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>';
+  $('tabs').innerHTML=ids().map(id=>`<button data-id="${esc(id)}" class="${view=='month'&&id==cur?'on':''}">${esc(months[id].label||id)}${view=='month'&&id==cur?`<span class="delm" data-delm="${esc(id)}" title="Delete this month">${armed==id?'Delete? click again':'✕'}</span>`:''}</button>`).join('')+'<button class="plus" id="addMonth" aria-label="Add next month" title="Add next month">+</button>'+`<button data-view="stash" class="${view=='stash'?'on':''}" style="font-weight:700;margin-left:8px">New Stash</button>`;
   if(!m){$('wBody').innerHTML='';$('lBody').innerHTML='<tr><td class="ro" style="padding:20px">No months yet. Click + at the bottom to start one.</td></tr>';$('rBody').innerHTML='';return}
   $('lBody').innerHTML=
    `<tr class="title"><td colspan="3">Monthly Expenses (Bills, Food, and Savings)</td></tr>
@@ -313,7 +313,7 @@ main.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grip]');
 
 // ---- New Stash ----
 const blankStash=()=>({items:[],acv:[],acvProfit:0,history:[],car:{title:'Track of Car Note',payment:0,start:0,rows:[]}});
-const sIn=(path,val,opt='')=>`<input data-s="${path}" value="${esc(val)}" ${opt}>`;
+const sIn=(path,val,opt='')=>`<input data-s="${path}" value="${esc(val)}" title="${esc(val)}" ${opt}>`;
 const sMoney=(path,val)=>`<td class="amt"><input data-s="${path}" inputmode="decimal" value="${val===''||val==null?'':esc(money(val))}" data-money="1"></td>`;
 const sX=(list,i)=>`<button class="x" data-sdel="${list}" data-i="${i}" aria-label="Delete row">✕</button>`;
 function renderStash(){
