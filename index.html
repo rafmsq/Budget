@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Roboto,Arial,s
 
 <style>
 .wrap{max-width:1900px;margin:0 auto;padding:18px max(2vw,10px)}
-.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,0.95fr) minmax(0,2.4fr);gap:36px;align-items:start;padding-right:30px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,0.9fr) minmax(0,2.4fr);gap:36px;align-items:start;padding-right:30px}
 @media(max-width:1450px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bwcol{grid-column:1/-1}}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
 .bwgrid{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:40px;align-items:start}
@@ -65,7 +65,7 @@ tr:hover .x,.x:focus{opacity:1}
   <div class="grid">
     <div>
       <table class="t" id="left">
-        <colgroup><col style="width:43%"><col style="width:34%"><col style="width:23%"></colgroup>
+        <colgroup><col style="width:39%"><col style="width:33%"><col style="width:28%"></colgroup>
         <tbody id="lBody"></tbody>
       </table>
       <table class="t" id="wantsT" style="margin-top:40px">
@@ -198,7 +198,7 @@ async function pull(){const c=cfg();if(!c.token||!c.gist)return false;
     const d=JSON.parse(txt);months=d.months||{};stash=d.stash||null;saveLocal(false);status('Synced with GitHub');return true}catch(e){status('Could not sync with GitHub ('+e.message+'). Showing what is saved on this device.');return false}}
 
 
-const amtCell=(v,attrs)=>`<td class="amt"><input ${attrs} value="${v===''?'':esc(money(v))}" inputmode="decimal"></td>`;
+const amtCell=(v,attrs)=>`<td class="amt"><input style="padding:0 3px;font-size:15px" ${attrs} value="${v===''?'':esc(money(v))}" inputmode="decimal"></td>`;
 const entryRows=(list,key,flip)=>list.map((e,i)=>`<tr class="row"><td><input data-k="${key}" data-i="${i}" data-f="n" value="${esc(e.n)}"></td><td><input data-k="${key}" data-i="${i}" data-f="d" value="${esc(e.d)}"></td><td class="amt" style="position:relative"><input data-k="${key}" data-i="${i}" data-f="a" inputmode="decimal" class="${(flip?e.a>0:e.a<0)?'neg':''}" value="${esc(money(e.a))}"><button class="x" data-del="${key}" data-i="${i}" aria-label="Delete row">✕</button></td></tr>`).join('')
   +`<tr class="blank"><td><input data-new="${key}" data-f="n" placeholder="+ add"></td><td><input data-new="${key}" data-f="d" placeholder="${esc(todayShort())}"></td><td class="amt"><input data-new="${key}" data-f="a" inputmode="decimal" placeholder="${key=='side'&&flip?'12.50':'-12.50'}"></td></tr>`;
 
@@ -217,9 +217,9 @@ function render(){
    m.bills.map((b,i)=>`<tr class="row"><td style="position:relative"><span class="grip" data-grip="${i}" title="Drag to reorder">⠿</span><input data-k="bills" data-i="${i}" data-f="n" value="${esc(b.n)}" title="${esc(b.n)}" style="font-size:14px;padding:0 3px 0 20px"></td><td><input data-k="bills" data-i="${i}" data-f="d" value="${esc(b.d)}" title="${esc(b.d)}" style="font-size:14px;padding:0 3px"></td><td class="amt" style="position:relative"><input data-k="bills" data-i="${i}" data-f="a" inputmode="decimal" value="${esc(money(b.a))}"><button class="x" data-del="bills" data-i="${i}" aria-label="Delete bill">✕</button></td></tr>`).join('')+
    `<tr class="blank"><td><input data-new="bills" data-f="n" placeholder="+ add bill"></td><td><input data-new="bills" data-f="d" placeholder="Monthly"></td><td class="amt"><input data-new="bills" data-f="a" inputmode="decimal" placeholder="0.00"></td></tr>
     <tr class="green sep"><td class="ro">Paycheck Total</td><td class="ro">Monthly</td>${amtCell(m.paycheck,'data-top="paycheck"')}</tr>
-    <tr><td class="ro">Total In Monthly Expenses</td><td class="ro">Monthly</td><td class="amt" id="vExp"></td></tr>
+    <tr><td class="ro">Total In Monthly Expenses</td><td class="ro">Monthly</td><td class="amt" id="vExp" style="font-size:15px;padding-right:3px"></td></tr>
     <tr><td class="ro">Estimated Bonus</td><td class="ro">Monthly</td>${amtCell(m.bonus,'data-top="bonus"')}</tr>
-    <tr class="green sep"><td class="ro">Total In Projected Savings</td><td class="ro">Monthly</td><td class="amt" id="vSav"></td></tr>
+    <tr class="green sep"><td class="ro">Total In Projected Savings</td><td class="ro">Monthly</td><td class="amt" id="vSav" style="font-size:15px;padding-right:3px"></td></tr>
 `;
   renderWants(m);
   renderSide(m);
