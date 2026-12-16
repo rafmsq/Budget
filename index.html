@@ -185,17 +185,23 @@ const calc=m=>{const exp=-sum(m.bills);return{exp,sav:r2((+m.paycheck||0)+exp+(+
 const cfg=()=>{try{return JSON.parse(localStorage.getItem(CK)||'{}')}catch(e){return{}}};
 const setCfg=c=>{try{localStorage.setItem(CK,JSON.stringify(c))}catch(e){}};
 const gh=(path,opt={})=>fetch('https://api.github.com'+path,{...opt,headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+cfg().token,...(opt.body?{'Content-Type':'application/json'}:{})}});
-function saveLocal(dirty){try{localStorage.setItem(LK,JSON.stringify({months,stash,dirty:!!dirty}))}catch(e){}}
-function save(){saveLocal(true);const c=cfg();if(!c.token||!c.gist){status('Saved on this device. Set up GitHub sync to see it on your other devices.');return}
+let base=0,force=false;
+function saveLocal(dirty){try{localStorage.setItem(LK,JSON.stringify({months,stash,dirty:!!dirty,base}))}catch(e){}}
+function save(f){if(f)force=true;saveLocal(true);const c=cfg();if(!c.token||!c.gist){status('Saved on this device. Set up GitHub sync to see it on your other devices.');return}
   status('Saving…');clearTimeout(pushT);pushT=setTimeout(push,1200)}
+async function fetchRemote(){const c=cfg();const r=await gh('/gists/'+c.gist);if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();const f=j.files&&j.files['budget.json'];if(!f)throw new Error('no budget.json in that gist');
+  let txt=f.content;if(f.truncated){txt=await (await fetch(f.raw_url)).text()}return JSON.parse(txt)}
 async function push(){const c=cfg();if(!c.token||!c.gist)return;
-  try{const r=await gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{'budget.json':{content:JSON.stringify({months,stash,updated:Date.now()})}}})});
-    if(!r.ok)throw new Error('GitHub said '+r.status);saveLocal(false);status('All changes saved and synced')}catch(e){status('Saved on this device, but GitHub sync failed ('+e.message+'). It will retry on your next change.')}}
+  try{
+    if(!force){const d=await fetchRemote();if((d.updated||0)>base){
+      try{localStorage.setItem('budget-unsent-backup',JSON.stringify({months,stash,saved:Date.now()}))}catch(e){}
+      months=d.months||{};stash=d.stash||null;base=d.updated||0;saveLocal(false);if(!months[cur])cur=ids()[0]||null;render();
+      status('Another device saved newer data, so this device loaded it instead of overwriting it. Re-enter your last change here if it is missing.');toast('Loaded newer data from your other device',null);return}}
+    const now=Date.now();const r=await gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{'budget.json':{content:JSON.stringify({months,stash,updated:now})}}})});
+    if(!r.ok)throw new Error('GitHub said '+r.status);base=now;force=false;saveLocal(false);status('All changes saved and synced')}catch(e){status('Saved on this device, but GitHub sync failed ('+e.message+'). It will retry on your next change.')}}
 async function pull(){const c=cfg();if(!c.token||!c.gist)return false;
   status('Syncing with GitHub…');
-  try{const r=await gh('/gists/'+c.gist);if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();const f=j.files&&j.files['budget.json'];if(!f)throw new Error('no budget.json in that gist');
-    let txt=f.content;if(f.truncated){txt=await (await fetch(f.raw_url)).text()}
-    const d=JSON.parse(txt);months=d.months||{};stash=d.stash||null;saveLocal(false);status('Synced with GitHub');return true}catch(e){status('Could not sync with GitHub ('+e.message+'). Showing what is saved on this device.');return false}}
+  try{const d=await fetchRemote();months=d.months||{};stash=d.stash||null;base=d.updated||0;saveLocal(false);status('Synced with GitHub');return true}catch(e){status('Could not sync with GitHub ('+e.message+'). Showing what is saved on this device.');return false}}
 
 
 const amtCell=(v,attrs)=>`<td class="amt"><input style="padding:0 3px;font-size:15px" ${attrs} value="${v===''?'':esc(money(v))}" inputmode="decimal"></td>`;
@@ -289,7 +295,7 @@ function commitNew(key,focusAfter){
   if(focusAfter)document.querySelector(`[data-new="${key}"][data-f="${key=='bw'?'t':'n'}"]`)?.focus();
   return true;
 }
-function toast(msg,fn){undoFn=fn;$('tmsg').textContent=msg;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+function toast(msg,fn){undoFn=fn;$('undo').style.display=fn?'':'none';$('tmsg').textContent=msg;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 
 const main=document.querySelector('main');
 main.addEventListener('change',e=>{if(!e.target.dataset.new)onChange(e.target)});
@@ -372,18 +378,22 @@ $('tabs').addEventListener('click',e=>{
 
 function openSettings(){const c=cfg();$('tok').value=c.token||'';$('gid').value=c.gist||'';$('smsg').textContent='';$('dlg').classList.add('on')}
 $('gear').onclick=openSettings;$('closeDlg').onclick=()=>$('dlg').classList.remove('on');
-function doImport(txt){try{const d=JSON.parse(txt);if(d.stash&&!d.months){stash=d.stash;save();view='stash';render();$('smsg').textContent='Imported your New Stash.';return}const m=d.months||d;if(!m||typeof m!='object'||!Object.keys(m).length)throw new Error('no months found');months=m;if(d.stash)stash=d.stash;cur=ids()[0];save();render();$('smsg').textContent='Imported '+ids().length+' months'+(d.stash?' and your New Stash.':'.')}catch(e){$('smsg').textContent='Could not import: '+e.message}}
+function doImport(txt){try{const d=JSON.parse(txt);if(d.stash&&!d.months){stash=d.stash;save(true);view='stash';render();$('smsg').textContent='Imported your New Stash.';return}const m=d.months||d;if(!m||typeof m!='object'||!Object.keys(m).length)throw new Error('no months found');months=m;if(d.stash)stash=d.stash;cur=ids()[0];save(true);render();$('smsg').textContent='Imported '+ids().length+' months'+(d.stash?' and your New Stash.':'.')}catch(e){$('smsg').textContent='Could not import: '+e.message}}
 $('impBtn').onclick=()=>doImport($('impTxt').value);
 $('impFile').onchange=async e=>{const f=e.target.files[0];if(f)doImport(await f.text())};
 $('expBtn').onclick=()=>{const b=new Blob([JSON.stringify({months,stash},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='budget-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 $('saveCfg').onclick=async()=>{const c={token:$('tok').value.trim(),gist:$('gid').value.trim()};setCfg(c);if(!c.token||!c.gist){$('smsg').textContent='Saved. Add both a token and a Gist ID to sync.';return}
   const local=ids().length;if(await pull()){if(!ids().length&&local){$('smsg').textContent='That gist was empty.'}cur=ids()[0]||null;render();$('smsg').textContent='Connected. '+ids().length+' months synced.'}else $('smsg').textContent=$('status').textContent};
 $('mkGist').onclick=async()=>{const token=$('tok').value.trim();if(!token){$('smsg').textContent='Paste your GitHub token first.';return}setCfg({token});
-  try{const r=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Monthly Budget data',public:false,files:{'budget.json':{content:JSON.stringify({months,stash,updated:Date.now()})}}})});if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();setCfg({token,gist:j.id});$('gid').value=j.id;saveLocal(false);$('smsg').textContent='Created a private gist with your '+ids().length+' months. Use the same token and this Gist ID on your other devices.';status('All changes saved and synced')}catch(e){$('smsg').textContent='Could not create the gist: '+e.message}};
+  try{const r=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Monthly Budget data',public:false,files:{'budget.json':{content:JSON.stringify({months,stash,updated:(base=Date.now())})}}})});if(!r.ok)throw new Error('GitHub said '+r.status);const j=await r.json();setCfg({token,gist:j.id});$('gid').value=j.id;saveLocal(false);$('smsg').textContent='Created a private gist with your '+ids().length+' months. Use the same token and this Gist ID on your other devices.';status('All changes saved and synced')}catch(e){$('smsg').textContent='Could not create the gist: '+e.message}};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible')return;const c=cfg();if(!c.token||!c.gist)return;
+  let local=null;try{local=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}if(local&&local.dirty){push();return}
+  if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  try{const d=await fetchRemote();if((d.updated||0)>base){months=d.months||{};stash=d.stash||null;base=d.updated||0;saveLocal(false);if(!months[cur])cur=ids()[0]||null;render();status('Updated with the newest data')}}catch(e){}});
 render();
 (async()=>{
   let local=null;try{local=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
-  if(local&&local.months){months=local.months;stash=local.stash||null}
+  if(local&&local.months){months=local.months;stash=local.stash||null;base=local.base||0}
   const c=cfg();
   if(c.token&&c.gist){if(local&&local.dirty){status('Sending changes made offline…');await push()}else await pull()}
   else status(ids().length?'Saved on this device. Set up GitHub sync to see it on your other devices.':'No data yet: open Settings to import your data or connect GitHub.');
